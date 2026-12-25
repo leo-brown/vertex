@@ -54,6 +54,28 @@ Append `--site https://demo.example.org /srv/demo-models /var/lib/vertex-demo` t
 
 For each additional Apache vhost, set `ProxyPreserveHost On` and proxy to the same loopback port. Vertex matches the configured hostname and checks writes against that site's origin. Keep access controls on each vhost. The default library also accepts the loopback Host header for local access and health checks.
 
+### Unix socket with systemd
+
+To serve Vertex without a TCP listener, use a systemd socket unit with the same name as the service. Replace `--port 8765` with `--socket-fd 3` in the service and keep `--public-origin`. Configure the socket unit to pass a single listening socket to Vertex.
+
+```ini
+[Socket]
+ListenStream=/run/vertex.sock
+SocketUser=vertex
+SocketGroup=www-data
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target
+```
+
+Use your service account and Apache's group. Enable the socket unit and set `ProxyPreserveHost On` on every vhost, including the default library. Apache's proxy target uses a URL for HTTP framing and a filesystem path for the connection.
+
+```apache
+ProxyPass / unix:/run/vertex.sock|http://localhost/
+ProxyPassReverse / http://localhost/
+```
+
 ## Development
 
 ```sh

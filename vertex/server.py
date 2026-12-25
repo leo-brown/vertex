@@ -9,6 +9,8 @@ import mimetypes
 from pathlib import Path
 import re
 import shutil
+import socket
+from socketserver import BaseServer
 import sys
 from typing import Any
 from urllib.error import URLError
@@ -32,18 +34,29 @@ class ViewerServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, address: tuple[str, int], catalog: Catalog, static_root: Path | None = None,
-                 public_origin: str | None = None, sites: dict[str, Catalog] | None = None):
+                 public_origin: str | None = None, sites: dict[str, Catalog] | None = None,
+                 socket_fd: int | None = None):
         self.catalog = catalog
         self.static_root = (static_root or Path(__file__).resolve().parent / "static").resolve()
         self.public_origin = public_origin.rstrip("/") if public_origin else None
         self.sites = {urlsplit(origin).netloc.lower(): (library, origin) for origin, library in (sites or {}).items()}
-        super().__init__(address, ViewerHandler)
+        if socket_fd is None:
+            super().__init__(address, ViewerHandler)
+        else:
+            # Systemd owns this listening socket and its filesystem permissions.
+            self.socket = socket.socket(fileno=socket_fd)
+            if self.socket.family != socket.AF_UNIX or self.socket.type != socket.SOCK_STREAM or not self.socket.getsockname():
+                self.socket.close()
+                raise ValueError("Expected a listening Unix socket")
+            BaseServer.__init__(self, self.socket.getsockname(), ViewerHandler)
+            self.server_port = None
 
     def site(self, host: str) -> tuple[Catalog, str]:
         """Select the library and write origin together, using the exact Host header."""
         if host.lower() in self.sites:
             return self.sites[host.lower()]
-        if host.lower() in (f"127.0.0.1:{self.server_port}", f"localhost:{self.server_port}"):
+        if self.server_port is not None and host.lower() in (
+                f"127.0.0.1:{self.server_port}", f"localhost:{self.server_port}"):
             return self.catalog, self.public_origin or "http://" + host
         if self.public_origin and host.lower() == urlsplit(self.public_origin).netloc.lower():
             return self.catalog, self.public_origin
@@ -52,6 +65,9 @@ class ViewerServer(ThreadingHTTPServer):
 
 class ViewerHandler(BaseHTTPRequestHandler):
     server: ViewerServer
+
+    def address_string(self):
+        return "unix" if self.server.server_port is None else super().address_string()
 
     def log_message(self, format: str, *args: Any) -> None:
         sys.stderr.write(f"[viewer] {self.address_string()} {format % args}\n")
@@ -266,13 +282,17 @@ def parse_origin(value: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data"))
-    parser.add_argument("--port", type=int, default=8765)
+    listener = parser.add_mutually_exclusive_group()
+    listener.add_argument("--port", type=int, default=8765)
+    listener.add_argument("--socket-fd", type=int, help="Inherited listening Unix socket, e.g. 3 with systemd")
     parser.add_argument("--state-dir", type=Path, help="Writable directory for uploads, metadata and purchase status")
     parser.add_argument("--public-origin", help="Public HTTPS origin when running behind a reverse proxy")
     parser.add_argument("--site", action="append", nargs=3, default=[], metavar=("ORIGIN", "ROOT", "STATE_DIR"),
                         help="Additional library selected by its public hostname. May be repeated.")
     parser.add_argument("--open", action="store_true", help="Open the viewer in your browser")
     args = parser.parse_args()
+    if args.socket_fd is not None and (not args.public_origin or args.open or args.socket_fd < 3):
+        parser.error("--socket-fd requires --public-origin, a descriptor of at least 3 and no --open")
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
     try:
@@ -302,8 +322,12 @@ def main() -> int:
         states.add(library.purchases.root)
     url = f"http://127.0.0.1:{args.port}/"
     try:
-        server = ViewerServer(("127.0.0.1", args.port), catalog, public_origin=args.public_origin, sites=sites)
-    except OSError as exc:
+        server = ViewerServer(("127.0.0.1", args.port), catalog, public_origin=args.public_origin,
+                              sites=sites, socket_fd=args.socket_fd)
+    except (OSError, ValueError) as exc:
+        if args.socket_fd is not None:
+            print(f"Cannot use inherited Unix socket: {exc}", file=sys.stderr)
+            return 1
         if same_library_is_running(args.port, catalog.root):
             print(f"This library is already open at {url}", flush=True)
             if args.open:
@@ -311,7 +335,8 @@ def main() -> int:
             return 0
         print(f"Cannot start the viewer on port {args.port}: {exc}. Choose another port with --port.", file=sys.stderr)
         return 1
-    print(f"Vertex: {url}\nLibrary: {catalog.root}\nPress Control-C to stop.", flush=True)
+    endpoint = server.server_address if args.socket_fd is not None else url
+    print(f"Vertex: {endpoint}\nLibrary: {catalog.root}\nPress Control-C to stop.", flush=True)
     if args.open:
         webbrowser.open(url)
     try:

@@ -4,6 +4,7 @@ from __future__ import annotations
 import http.client
 import io
 import struct
+import socket
 from zipfile import ZipFile
 import json
 from pathlib import Path
@@ -258,6 +259,29 @@ class ViewerServerTests(unittest.TestCase):
         self.assertIsNone(data["parts"][0]["dimensions_mm"])
         self.assertIsNone(data["parts"][0]["mesh_validation"])
         self.assertEqual(len(data["errors"]), 2)
+
+    def test_unix_socket_accepts_only_configured_hosts(self):
+        path = str(self.root / "vertex.sock")
+        listener = socket.socket(socket.AF_UNIX)
+        listener.bind(path)
+        listener.listen()
+        server = ViewerServer(("127.0.0.1", 0), self.catalog, public_origin="https://library.example",
+                              socket_fd=listener.detach())
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for host, status in (("library.example", 200), ("localhost:8765", 403)):
+                with socket.socket(socket.AF_UNIX) as client:
+                    client.connect(path)
+                    client.sendall(f"GET /api/library HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
+                    response = http.client.HTTPResponse(client)
+                    response.begin()
+                    self.assertEqual(response.status, status)
+                    response.read()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
     def test_sites_isolate_projects_and_write_origins(self):
         demo = self.root / "demo"
