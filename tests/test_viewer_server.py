@@ -125,6 +125,20 @@ class ViewerServerTests(unittest.TestCase):
         headers["Content-Length"] = str(101 * 1024**2)
         self.assertEqual(self.request("/api/projects", "POST", headers, b"zip")[0], 413)
 
+    def test_upload_acknowledges_expect_before_reading_body(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        mesh = bytes(80) + struct.pack("<I12fH", 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0)
+        with socket.create_connection(("127.0.0.1", self.server.server_port), timeout=2) as client:
+            client.sendall((f"POST /api/projects HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n"
+                            f"Content-Type: model/stl\r\nX-Project-Name: Example\r\n"
+                            f"Content-Length: {len(mesh)}\r\nExpect: 100-continue\r\n\r\n").encode())
+            with client.makefile("rb") as stream:
+                self.assertEqual(stream.readline(), b"HTTP/1.1 100 Continue\r\n")
+                self.assertEqual(stream.readline(), b"\r\n")
+                client.sendall(mesh)
+                self.assertEqual(stream.readline(), b"HTTP/1.1 201 Created\r\n")
+                stream.read()
+
     def test_library_and_expanded_part(self):
         status, _, body = self.request("/api/library")
         self.assertEqual(status, 200)

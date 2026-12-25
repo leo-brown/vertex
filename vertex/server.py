@@ -65,6 +65,7 @@ class ViewerServer(ThreadingHTTPServer):
 
 class ViewerHandler(BaseHTTPRequestHandler):
     server: ViewerServer
+    protocol_version = "HTTP/1.1"
 
     def address_string(self):
         return "unix" if self.server.server_port is None else super().address_string()
@@ -73,10 +74,15 @@ class ViewerHandler(BaseHTTPRequestHandler):
         sys.stderr.write(f"[viewer] {self.address_string()} {format % args}\n")
 
     def end_headers(self) -> None:
+        self.send_header("Connection", "close")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         super().end_headers()
+
+    def handle_expect_100(self):
+        # Delay the interim response until the request passes the host, origin and size checks.
+        return True
 
     def json_response(self, value: Any, status: int = 200, *, head: bool = False) -> None:
         body = (json.dumps(value, ensure_ascii=False) + "\n").encode("utf-8")
@@ -180,6 +186,9 @@ class ViewerHandler(BaseHTTPRequestHandler):
             raise CatalogError("Invalid request length")
         if not 0 < length <= limit or self.headers.get("Transfer-Encoding"):
             raise CatalogError("Invalid request size or upload limit exceeded", 413)
+        if self.headers.get("Expect", "").lower() == "100-continue":
+            self.send_response_only(100)
+            super().end_headers()
         return length
 
     def read_json_request(self, limit):
