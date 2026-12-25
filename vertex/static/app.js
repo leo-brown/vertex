@@ -275,7 +275,48 @@ $('fit-view').addEventListener('click',()=>state.viewer?.setView('fit'));
 $('camera-view').addEventListener('change',event=>state.viewer?.setView(event.target.value));
 $('explode').addEventListener('input',event=>{$('explode-value').value=`${event.target.value}%`;state.viewer?.setExplode(Number(event.target.value)/100);});
 $('isolate-part').addEventListener('click',()=>{state.isolate=!state.isolate;$('isolate-part').setAttribute('aria-pressed',state.isolate);$('isolate-part').textContent=state.isolate?'Exit isolation':'Isolate selected part';state.viewer?.setSolo(state.isolate?state.selected:null);updateModeControls();});
-window.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))showAllParts();});
+const modelViewer = $('model-viewer');
+const fullScreenButton = $('full-screen');
+
+function setFullScreen(active) {
+  modelViewer.classList.toggle('full-screen', active);
+  fullScreenButton.textContent = active ? 'Exit full screen' : 'Full screen';
+  if (!active) fullScreenButton.focus({preventScroll:true});
+}
+
+document.addEventListener('fullscreenchange', () => {
+  setFullScreen(document.fullscreenElement === modelViewer);
+});
+
+fullScreenButton.addEventListener('click', async () => {
+  if (document.fullscreenElement === modelViewer) {
+    await document.exitFullscreen();
+    return;
+  }
+  if (modelViewer.classList.contains('full-screen')) {
+    setFullScreen(false);
+    return;
+  }
+  // Browsers that restrict the Fullscreen API can still fill the viewport.
+  if (document.fullscreenEnabled && modelViewer.requestFullscreen) {
+    try {
+      await modelViewer.requestFullscreen();
+      return;
+    } catch {
+      // Fall back to the in-page view when the browser denies the request.
+    }
+  }
+  setFullScreen(true);
+});
+
+window.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (modelViewer.classList.contains('full-screen')) {
+    if (!document.fullscreenElement) setFullScreen(false);
+    return;
+  }
+  if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) showAllParts();
+});
 for(const button of document.querySelectorAll('.resource-tabs [role=tab]'))button.addEventListener('click',()=>selectTab(button.id.replace('tab-','')));
 document.querySelector('.resource-tabs').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const buttons=[...document.querySelectorAll('.resource-tabs [role=tab]')];let index=buttons.findIndex(button=>button.getAttribute('aria-selected')==='true');index=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;event.preventDefault();selectTab(buttons[index].id.replace('tab-',''));buttons[index].focus();});
 for (const dialog of document.querySelectorAll('.project-dialog')) {

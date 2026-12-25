@@ -40,9 +40,24 @@
         </div></header>
         <div id="project-errors" class="notice warning" hidden></div>
         <div class="workspace">
-          <section class="model-column" aria-label="3D model">
+          <section id="model-viewer" class="model-column" aria-label="3D model">
             <div class="model-frame">
-              <div class="viewer-toolbar"><div class="segmented" aria-label="Model arrangement"><button id="mode-assembly" type="button" aria-pressed="true">Assembly</button><button id="mode-print" type="button" aria-pressed="false">Print view</button></div><div class="viewer-controls"><label class="check-control"><input id="show-grid" type="checkbox" checked>Grid</label><div class="segmented appearance-switch" role="group" aria-label="Surface appearance"><button id="appearance-colour" type="button" aria-pressed="false" disabled>Colour</button><button id="appearance-shaded" type="button" aria-pressed="true">Shaded</button><button id="appearance-wireframe" type="button" aria-pressed="false">Wireframe</button></div><button id="fit-view" class="button quiet small" type="button">Fit view</button></div></div>
+              <div class="viewer-toolbar">
+                <div class="segmented" aria-label="Model arrangement">
+                  <button id="mode-assembly" type="button" aria-pressed="true">Assembly</button>
+                  <button id="mode-print" type="button" aria-pressed="false">Print view</button>
+                </div>
+                <div class="viewer-controls">
+                  <label class="check-control"><input id="show-grid" type="checkbox" checked>Grid</label>
+                  <div class="segmented appearance-switch" role="group" aria-label="Surface appearance">
+                    <button id="appearance-colour" type="button" aria-pressed="false" disabled>Colour</button>
+                    <button id="appearance-shaded" type="button" aria-pressed="true">Shaded</button>
+                    <button id="appearance-wireframe" type="button" aria-pressed="false">Wireframe</button>
+                  </div>
+                  <button id="fit-view" class="button quiet small" type="button">Fit view</button>
+                  <button id="full-screen" class="button small" type="button" aria-controls="model-viewer">Full screen</button>
+                </div>
+              </div>
               <div id="scene" class="scene" role="img" aria-label="Interactive 3D model. Drag to orbit, scroll to zoom, or use the camera presets."><div id="scene-placeholder" class="scene-placeholder"><span class="loading-dot" aria-hidden="true"></span><span>Loading the model…</span></div></div>
               <div class="viewer-footer"><span id="scene-hint">Drag to orbit · scroll to zoom · click a part</span><label class="camera-label"><span class="sr-only">Camera view</span><select id="camera-view" aria-label="Camera view"><option value="iso">Perspective</option><option value="front">Front</option><option value="top">Top</option><option value="bottom">Underside</option></select></label></div>
             </div>

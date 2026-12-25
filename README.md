@@ -16,6 +16,7 @@ Open [Vertex on port 8765](http://127.0.0.1:8765/) if the browser does not open 
 
 ## Add and edit projects
 
+- **Full screen** expands the 3D viewer with its camera, appearance and exploded view controls. Use **Exit full screen** or Escape to return to the project.
 - **Add project → STL** creates a single-part project. Choose a name and upload the mesh. Vertex uses the supplied coordinates for both assembly and print views.
 - **Add project → ZIP** imports a multi-part project. Put one `project.json` at the archive root or inside one enclosing directory. Include all referenced files. Vertex imports only files declared in the manifest.
 - **Edit metadata** lets you change a project's name, status, version, description, tags and notes. Switch to the JSON editor for part names, quantities, colours, hardware, print settings and other manifest fields. Keep the project ID and use the original project's declared files.

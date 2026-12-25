@@ -142,3 +142,37 @@
 #project-attribution p { margin: 2px 0 0; }
 #attribution-fields summary { cursor: pointer; font-size: 13px; font-weight: 550; }
 #attribution-fields label { margin-top: 12px; }
+
+.viewer-toolbar { flex-wrap: wrap; }
+.viewer-controls { margin-left: auto; }
+html:has(.model-column.full-screen) { overflow: hidden; }
+.model-column.full-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--panel);
+  overflow: auto;
+}
+.full-screen .model-frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 180px;
+  border: 0;
+  border-radius: 0;
+}
+.full-screen .scene { flex: 1; height: auto; min-height: 0; }
+.full-screen .arrangement-bar { padding: 10px 16px; }
+.full-screen .model-status { margin: 0 16px 8px; }
+.full-screen .model-status:empty { display: none; }
+@media (max-height: 500px) {
+  .full-screen .viewer-toolbar, .full-screen .arrangement-bar { padding: 5px 10px; gap: 6px; }
+  .full-screen .viewer-footer { padding: 3px 10px; min-height: 30px; }
+  .full-screen .viewer-footer > span { display: none; }
+  .full-screen .assembly-actions { width: auto; }
+  .full-screen .explode-control { flex-basis: auto; }
+}
