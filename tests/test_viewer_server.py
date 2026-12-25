@@ -259,6 +259,25 @@ class ViewerServerTests(unittest.TestCase):
         self.assertIsNone(data["parts"][0]["mesh_validation"])
         self.assertEqual(len(data["errors"]), 2)
 
+    def test_sites_isolate_projects_and_write_origins(self):
+        demo = self.root / "demo"
+        demo.mkdir()
+        self.server.public_origin = "https://library.example"
+        self.server.sites["demo.example"] = (Catalog(demo), "https://demo.example")
+        headers = {"Host": "demo.example", "Origin": "https://demo.example", "Content-Type": "model/stl",
+                   "X-Project-Name": "Sample"}
+        self.assertEqual(json.loads(self.request("/api/library", headers=headers)[2])["projects"], [])
+        self.assertEqual(self.request("/api/projects/test-project", headers=headers)[0], 404)
+        self.assertEqual(self.request("/api/library", headers={"Host": "other.example"})[0], 403)
+        mesh = bytes(80) + struct.pack("<I12fH", 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0)
+        wrong_origin = {**headers, "Origin": "https://library.example"}
+        self.assertEqual(self.request("/api/projects", "POST", wrong_origin, mesh)[0], 403)
+        status, _, body = self.request("/api/projects", "POST", headers, mesh)
+        self.assertEqual(status, 201)
+        url = "/api/projects/" + json.loads(body)["id"]
+        self.assertEqual(self.request(url, headers=headers)[0], 200)
+        self.assertEqual(self.request(url, headers={"Host": "library.example"})[0], 404)
+
     def test_host_restriction_read_only_and_health(self):
         self.assertEqual(self.request("/api/library", headers={"Host": "evil.example"})[0], 403)
         self.assertEqual(self.request("/api/library", method="POST")[0], 405)

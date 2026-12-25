@@ -48,6 +48,12 @@ Keep the checkout separate from private data. To update, stop the service, run `
 
 Vertex binds to loopback. For remote access, use a dedicated HTTPS reverse proxy with authentication or a trusted network allowlist. Everyone with access can read and edit the library. Set `--public-origin` to the exact browser origin. Forward all paths to `http://127.0.0.1:8765` with the backend Host header and the original Origin header. Allow 100 MiB request bodies. For Apache, use `ProxyPreserveHost Off` and `ProxyPass` with a matching `ProxyPassReverse`.
 
+### Multiple libraries on one port
+
+Append `--site https://demo.example.org /srv/demo-models /var/lib/vertex-demo` to the server command to add another library. Create each library root first and give every site its own state directory. Repeat `--site` for additional hostnames.
+
+For each additional Apache vhost, set `ProxyPreserveHost On` and proxy to the same loopback port. Vertex matches the configured hostname and checks writes against that site's origin. Keep access controls on each vhost. The default library also accepts the loopback Host header for local access and health checks.
+
 ## Development
 
 ```sh

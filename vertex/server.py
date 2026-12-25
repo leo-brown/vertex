@@ -32,11 +32,22 @@ class ViewerServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, address: tuple[str, int], catalog: Catalog, static_root: Path | None = None,
-                 public_origin: str | None = None):
+                 public_origin: str | None = None, sites: dict[str, Catalog] | None = None):
         self.catalog = catalog
         self.static_root = (static_root or Path(__file__).resolve().parent / "static").resolve()
         self.public_origin = public_origin.rstrip("/") if public_origin else None
+        self.sites = {urlsplit(origin).netloc.lower(): (library, origin) for origin, library in (sites or {}).items()}
         super().__init__(address, ViewerHandler)
+
+    def site(self, host: str) -> tuple[Catalog, str]:
+        """Select the library and write origin together, using the exact Host header."""
+        if host.lower() in self.sites:
+            return self.sites[host.lower()]
+        if host.lower() in (f"127.0.0.1:{self.server_port}", f"localhost:{self.server_port}"):
+            return self.catalog, self.public_origin or "http://" + host
+        if self.public_origin and host.lower() == urlsplit(self.public_origin).netloc.lower():
+            return self.catalog, self.public_origin
+        raise CatalogError("Unknown Vertex host", 403)
 
 
 class ViewerHandler(BaseHTTPRequestHandler):
@@ -61,13 +72,11 @@ class ViewerHandler(BaseHTTPRequestHandler):
         if not head:
             self.wfile.write(body)
 
-    def _allowed_host(self) -> bool:
-        try:
-            host = urlsplit("//" + self.headers.get("Host", ""))
-            return (host.hostname in ("127.0.0.1", "localhost") and host.username is None
-                    and host.port == self.server.server_port)
-        except ValueError:
-            return False
+    def select_site(self):
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1:
+            raise CatalogError("Expected a single Host header", 403)
+        self.catalog, self.origin = self.server.site(hosts[0])
 
     def serve_file(self, path: Path, *, head: bool, asset: bool = False) -> None:
         try:
@@ -100,27 +109,26 @@ class ViewerHandler(BaseHTTPRequestHandler):
 
     def dispatch(self, *, head: bool = False) -> None:
         try:
-            if not self._allowed_host():
-                raise CatalogError("Use this viewer through its localhost address", 403)
+            self.select_site()
             path = unquote(urlsplit(self.path).path)
             if path == "/api/health":
                 self.json_response({"app": APP_NAME, "version": APP_VERSION,
-                                    "root": str(self.server.catalog.root)}, head=head)
+                                    "root": str(self.catalog.root)}, head=head)
             elif path == "/api/library":
-                self.json_response(self.server.catalog.library(), head=head)
+                self.json_response(self.catalog.library(), head=head)
             elif path.startswith("/api/projects/"):
                 remainder = path[len("/api/projects/"):]
                 project_id, slash, relative = remainder.partition("/")
                 if not ID_RE.fullmatch(project_id):
                     raise CatalogError("Project not found", 404)
                 if not slash:
-                    self.json_response(self.server.catalog.detail(project_id), head=head)
+                    self.json_response(self.catalog.detail(project_id), head=head)
                 elif relative == "metadata":
-                    self.json_response(self.server.catalog.metadata(project_id), head=head)
+                    self.json_response(self.catalog.metadata(project_id), head=head)
                 elif relative == "assets/project.json":
-                    self.json_response(self.server.catalog.metadata(project_id)["manifest"], head=head)
+                    self.json_response(self.catalog.metadata(project_id)["manifest"], head=head)
                 elif relative.startswith("assets/"):
-                    asset = self.server.catalog.asset(project_id, relative[len("assets/"):])
+                    asset = self.catalog.asset(project_id, relative[len("assets/"):])
                     self.serve_file(asset, head=head, asset=True)
                 else:
                     raise CatalogError("Endpoint not found", 404)
@@ -147,10 +155,8 @@ class ViewerHandler(BaseHTTPRequestHandler):
         self.dispatch(head=True)
 
     def write_request(self, limit):
-        if not self._allowed_host():
-            raise CatalogError("Invalid viewer host", 403)
-        expected = self.server.public_origin or "http://" + self.headers.get("Host", "")
-        if self.headers.get("Origin") != expected:
+        self.select_site()
+        if self.headers.get("Origin") != self.origin:
             raise CatalogError("Changes must come from this website", 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -182,7 +188,7 @@ class ViewerHandler(BaseHTTPRequestHandler):
             size = self.write_request(MAX_UPLOAD_BYTES)
             kind = self.headers.get_content_type()
             name = unquote(self.headers.get("X-Project-Name", ""))
-            project_id = import_project(self.server.catalog, self.rfile, size, kind, name)
+            project_id = import_project(self.catalog, self.rfile, size, kind, name)
             self.json_response({"id": project_id}, 201)
         except CatalogError as exc:
             self.json_response({"error": str(exc)}, exc.status)
@@ -198,7 +204,7 @@ class ViewerHandler(BaseHTTPRequestHandler):
             return self._not_allowed()
         try:
             data = self.read_json_request(MAX_JSON_BYTES)
-            self.json_response(self.server.catalog.save_metadata(match.group(1), data))
+            self.json_response(self.catalog.save_metadata(match.group(1), data))
         except CatalogError as exc:
             self.json_response({"error": str(exc)}, exc.status)
         except (BrokenPipeError, ConnectionResetError):
@@ -209,8 +215,6 @@ class ViewerHandler(BaseHTTPRequestHandler):
 
     def do_PATCH(self) -> None:
         try:
-            if not self._allowed_host():
-                raise CatalogError("Invalid viewer host", 403)
             path = unquote(urlsplit(self.path).path)
             match = re.fullmatch(r"/api/projects/([A-Za-z0-9][A-Za-z0-9_-]{0,79})/purchases", path)
             if not match:
@@ -219,7 +223,7 @@ class ViewerHandler(BaseHTTPRequestHandler):
             data = self.read_json_request(16384)
             if set(data) != {"purchased"}:
                 raise CatalogError("Expected a purchased object")
-            self.json_response(self.server.catalog.set_purchases(match.group(1), data["purchased"]))
+            self.json_response(self.catalog.set_purchases(match.group(1), data["purchased"]))
         except CatalogError as exc:
             self.json_response({"error": str(exc)}, exc.status)
         except (BrokenPipeError, ConnectionResetError):
@@ -247,28 +251,58 @@ def same_library_is_running(port: int, root: Path) -> bool:
         return False
 
 
+def parse_origin(value: str) -> str:
+    try:
+        origin = urlsplit(value)
+        if (origin.scheme in ("http", "https") and origin.hostname and origin.username is None
+                and origin.path in ("", "/") and not origin.query and not origin.fragment
+                and (origin.port is None or origin.port > 0)):
+            return value.rstrip("/")
+    except ValueError:
+        pass
+    raise ValueError("Expected an HTTP(S) origin with no path")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("data"))
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--state-dir", type=Path, help="Writable directory for uploads, metadata and purchase status")
     parser.add_argument("--public-origin", help="Public HTTPS origin when running behind a reverse proxy")
+    parser.add_argument("--site", action="append", nargs=3, default=[], metavar=("ORIGIN", "ROOT", "STATE_DIR"),
+                        help="Additional library selected by its public hostname. May be repeated.")
     parser.add_argument("--open", action="store_true", help="Open the viewer in your browser")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
+    try:
+        if args.public_origin:
+            args.public_origin = parse_origin(args.public_origin)
+        sites = {parse_origin(origin): Catalog(root, Path(state)) for origin, root, state in args.site}
+    except ValueError as exc:
+        parser.error(str(exc))
+    hosts = [urlsplit(origin).netloc.lower() for origin in sites]
     if args.public_origin:
-        origin = urlsplit(args.public_origin)
-        if origin.scheme not in ("http", "https") or not origin.hostname or origin.path not in ("", "/") or origin.query or origin.fragment:
-            parser.error("--public-origin must be an HTTP(S) origin with no path")
+        hosts.append(urlsplit(args.public_origin).netloc.lower())
+    if len(sites) != len(args.site) or len(hosts) != len(set(hosts)):
+        parser.error("Each site needs a unique hostname")
     if args.root == Path("data"):
         args.root.mkdir(exist_ok=True)
     catalog = Catalog(args.root, args.state_dir)
     if not catalog.root.is_dir():
         parser.error("--root must be an existing directory")
+    roots = {catalog.root}
+    states = {catalog.purchases.root}
+    for library in sites.values():
+        if not library.root.is_dir():
+            parser.error("Each site root must be an existing directory")
+        if library.root in roots or library.purchases.root in states:
+            parser.error("Each site needs its own library and state directory")
+        roots.add(library.root)
+        states.add(library.purchases.root)
     url = f"http://127.0.0.1:{args.port}/"
     try:
-        server = ViewerServer(("127.0.0.1", args.port), catalog, public_origin=args.public_origin)
+        server = ViewerServer(("127.0.0.1", args.port), catalog, public_origin=args.public_origin, sites=sites)
     except OSError as exc:
         if same_library_is_running(args.port, catalog.root):
             print(f"This library is already open at {url}", flush=True)
