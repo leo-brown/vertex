@@ -8,6 +8,18 @@
     "id": {"$ref": "#/$defs/id"},
     "name": {"type": "string", "minLength": 1},
     "description": {"type": "string"},
+    "attribution": {
+      "type": "object",
+      "required": ["creator"],
+      "properties": {
+        "creator": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "format": "uri", "pattern": "^https?://"},
+        "license": {"type": "string"},
+        "license_url": {"type": "string", "format": "uri", "pattern": "^https?://"},
+        "changes": {"type": "string"}
+      },
+      "dependentRequired": {"license_url": ["license"]}
+    },
     "version": {"type": "string"},
     "status": {"type": "string"},
     "units": {"const": "mm"},

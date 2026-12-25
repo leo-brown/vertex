@@ -27,7 +27,14 @@
       <div id="global-status" class="global-status" role="status" aria-live="polite">Opening Vertex…</div>
       <div id="library-errors" class="notice warning" hidden></div>
       <section id="project-content" hidden aria-label="Current project">
-        <header class="project-heading"><div><div class="eyebrow" id="project-eyebrow">Project</div><h2 id="project-title"></h2><p id="project-description" class="project-description"></p></div><div class="project-actions">
+        <header class="project-heading">
+          <div>
+            <div class="eyebrow" id="project-eyebrow">Project</div>
+            <h2 id="project-title"></h2>
+            <p id="project-description" class="project-description"></p>
+            <div id="project-attribution" hidden></div>
+          </div>
+          <div class="project-actions">
           <span id="project-status" class="status-badge"></span>
           <button id="edit-project" class="button" type="button">Edit metadata</button>
         </div></header>
@@ -95,6 +102,14 @@
         <label class="wide">Tags, separated by commas<input id="edit-tags"></label>
         <label class="wide">Printing notes, one per line<textarea id="edit-notes" rows="3"></textarea></label>
         <label class="wide">Assembly notes, one per line<textarea id="edit-assembly_notes" rows="3"></textarea></label>
+        <details class="wide" id="attribution-fields">
+          <summary>Model credits and licence</summary>
+          <label>Creator<input id="credit-creator"></label>
+          <label>Original model URL<input type="url" id="credit-source" placeholder="https://"></label>
+          <label>Licence<input id="credit-license" placeholder="CC BY-SA 4.0"></label>
+          <label>Licence URL<input type="url" id="credit-license_url" placeholder="https://"></label>
+          <label>Changes to the original<textarea id="credit-changes" rows="2"></textarea></label>
+        </details>
       </div>
       <label id="json-field" hidden>Project manifest
         <textarea id="edit-json" rows="16" spellcheck="false"></textarea>

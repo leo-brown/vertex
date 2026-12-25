@@ -74,6 +74,7 @@ async function loadProject(id,{push=false,part=null}={}) {
     $('isolate-part').setAttribute('aria-pressed','false');$('isolate-part').textContent='Isolate selected part';
     $('project-title').textContent=project.name;
     $('project-description').textContent=project.description??'';
+    renderAttribution(project.attribution);
     $('project-eyebrow').textContent=`${state.library?.name??'Your library'} / Project`;
     $('project-status').textContent=human(project.status??'Project');
     $('project-status').classList.toggle('verified',project.status==='verified'||project.status==='complete');
@@ -107,6 +108,33 @@ async function loadProject(id,{push=false,part=null}={}) {
       setMessage(`3D preview unavailable: ${error.message}. Project files and images are still available.`);
     }
   } catch(error){if(token===state.token)$('global-status').textContent=`This project could not be opened. ${error.message}`;}
+}
+
+function renderAttribution(credit) {
+  const target = $('project-attribution');
+  target.replaceChildren();
+  target.hidden = !credit?.creator;
+  if (target.hidden) return;
+  target.append(`Model by ${credit.creator}`);
+  for (const [label, url] of [['Original model', credit.source], [credit.license, credit.license_url]]) {
+    if (!label) continue;
+    target.append(' · ');
+    if (!url || linkURL(url) === '#') {
+      target.append(label);
+      continue;
+    }
+    const link = document.createElement('a');
+    link.href = linkURL(url);
+    link.textContent = label;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    target.append(link);
+  }
+  if (credit.changes) {
+    const changes = document.createElement('p');
+    changes.textContent = credit.changes;
+    target.append(changes);
+  }
 }
 
 function renderParts() {
@@ -312,11 +340,14 @@ let metadata;
 let metadataId;
 const textFields = ['name','description','status','version'];
 const listFields = ['tags','notes','assembly_notes'];
+const creditFields = ['creator','source','license','license_url','changes'];
 
 function showMetadataFields() {
   const manifest = metadata.manifest;
   for (const key of textFields) $('edit-'+key).value = manifest[key] ?? '';
   for (const key of listFields) $('edit-'+key).value = (manifest[key] ?? []).join(key === 'tags' ? ', ' : '\n');
+  for (const key of creditFields) $('credit-'+key).value = manifest.attribution?.[key] ?? '';
+  $('attribution-fields').open = Boolean(manifest.attribution);
   $('metadata-fields').hidden = false;
   $('json-field').hidden = true;
   $('toggle-json').textContent = 'Edit parts, hardware and settings in JSON';
@@ -333,6 +364,14 @@ function readMetadataFields() {
     const values = $('edit-'+key).value.split(key === 'tags' ? ',' : '\n').map(value => value.trim()).filter(Boolean);
     if (values.length || key in manifest) manifest[key] = values;
   }
+  const attribution = {...manifest.attribution};
+  for (const key of creditFields) {
+    const value = $('credit-'+key).value.trim();
+    if (value) attribution[key] = value;
+    else delete attribution[key];
+  }
+  if (Object.keys(attribution).length) manifest.attribution = attribution;
+  else delete manifest.attribution;
   return manifest;
 }
 

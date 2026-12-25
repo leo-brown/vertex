@@ -11,7 +11,7 @@ import re
 import tempfile
 import threading
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
@@ -69,6 +69,22 @@ def validate_manifest(manifest, *, strict=False):
         values = manifest.get(key, [])
         if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
             raise CatalogError(f"{key} must be a list of text values.")
+    if "attribution" in manifest:
+        credit = manifest["attribution"]
+        if not isinstance(credit, dict) or not all(isinstance(value, str) for value in credit.values()):
+            raise CatalogError("Model credits must be text fields.")
+        if not credit.get("creator", "").strip():
+            raise CatalogError("Enter the original model creator.")
+        for field in ("source", "license_url"):
+            if field in credit:
+                try:
+                    url = urlsplit(credit[field])
+                    if url.scheme not in ("http", "https") or not url.hostname or url.username is not None:
+                        raise ValueError
+                except ValueError as exc:
+                    raise CatalogError("Use a full HTTP or HTTPS link for the source and licence.") from exc
+        if credit.get("license_url") and not credit.get("license", "").strip():
+            raise CatalogError("Enter a licence name for the licence link.")
     if not isinstance(manifest.get("print_settings", {}), dict):
         raise CatalogError("print_settings must be an object.")
     if not manifest.get("parts"):

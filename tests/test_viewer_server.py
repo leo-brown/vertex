@@ -82,6 +82,20 @@ class ViewerServerTests(unittest.TestCase):
         self.assertEqual(restored["parts"][0]["quantity"], 2)
         self.assertEqual(json.loads(self.request(url + "/assets/project.json")[2]), metadata["manifest"])
 
+    def test_model_credits_round_trip_and_reject_unsafe_links(self):
+        url = "/api/projects/test-project/metadata"
+        headers = self.write_headers("application/json")
+        data = json.loads(self.request(url)[2])
+        credit = {"creator": "Example artist", "source": "https://models.example/part",
+                  "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                  "changes": "Separated into parts."}
+        data["manifest"]["attribution"] = credit
+        self.assertEqual(self.request(url, "PUT", headers, json.dumps(data))[0], 200)
+        self.assertEqual(Catalog(self.root).detail("test-project")["attribution"], credit)
+        data = json.loads(self.request(url)[2])
+        data["manifest"]["attribution"]["source"] = "javascript:void(0)"
+        self.assertEqual(self.request(url, "PUT", headers, json.dumps(data))[0], 400)
+
     def test_metadata_restricts_files_and_preserves_existing_manifests(self):
         url = "/api/projects/test-project/metadata"
         headers = self.write_headers("application/json")

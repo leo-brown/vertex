@@ -129,3 +129,16 @@
 @media (max-width: 460px) {
   .brand-caption, .topbar #refresh-library { display: none; }
 }
+
+#project-attribution {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin-top: 8px;
+  max-width: 710px;
+  overflow-wrap: anywhere;
+}
+#project-attribution a { color: var(--accent); text-decoration: underline; }
+#project-attribution p { margin: 2px 0 0; }
+#attribution-fields summary { cursor: pointer; font-size: 13px; font-weight: 550; }
+#attribution-fields label { margin-top: 12px; }
