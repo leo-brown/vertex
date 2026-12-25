@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vertex library",
+  "type": "object",
+  "required": ["schema_version", "name"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "name": {"type": "string", "minLength": 1},
+    "projects": {"type": "array", "items": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}}}]}},
+    "discover": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "project_aliases": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"}}
+  }
+}

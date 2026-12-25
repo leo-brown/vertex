@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#142741">
+  <title>Vertex · 3D projects</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Vertex home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Vertex<span class="brand-caption">3D project library</span></span></a>
+    <div class="topbar-actions"><button id="add-project" class="button primary" type="button">Add project</button><button id="refresh-library" class="button quiet" type="button">Refresh</button><button id="toggle-library" class="button library-toggle" type="button" aria-expanded="false" aria-controls="library-sidebar">Projects</button></div>
+  </header>
+  <div class="app-shell">
+    <aside class="library-sidebar" id="library-sidebar" aria-label="Project library">
+      <div class="sidebar-heading"><h1>Projects</h1><span id="project-count" class="small-count">0</span></div>
+      <label class="search-label" for="project-search">Find a project</label>
+      <input id="project-search" class="search-input" type="search" placeholder="Search your library…" autocomplete="off">
+      <div class="project-list" id="project-list" aria-label="Projects"></div>
+
+    </aside>
+    <main id="main-content">
+      <div id="global-status" class="global-status" role="status" aria-live="polite">Opening Vertex…</div>
+      <div id="library-errors" class="notice warning" hidden></div>
+      <section id="project-content" hidden aria-label="Current project">
+        <header class="project-heading"><div><div class="eyebrow" id="project-eyebrow">Project</div><h2 id="project-title"></h2><p id="project-description" class="project-description"></p></div><div class="project-actions">
+          <span id="project-status" class="status-badge"></span>
+          <button id="edit-project" class="button" type="button">Edit metadata</button>
+        </div></header>
+        <div id="project-errors" class="notice warning" hidden></div>
+        <div class="workspace">
+          <section class="model-column" aria-label="3D model">
+            <div class="model-frame">
+              <div class="viewer-toolbar"><div class="segmented" aria-label="Model arrangement"><button id="mode-assembly" type="button" aria-pressed="true">Assembly</button><button id="mode-print" type="button" aria-pressed="false">Print view</button></div><div class="viewer-controls"><label class="check-control"><input id="show-grid" type="checkbox" checked>Grid</label><div class="segmented appearance-switch" role="group" aria-label="Surface appearance"><button id="appearance-colour" type="button" aria-pressed="false" disabled>Colour</button><button id="appearance-shaded" type="button" aria-pressed="true">Shaded</button><button id="appearance-wireframe" type="button" aria-pressed="false">Wireframe</button></div><button id="fit-view" class="button quiet small" type="button">Fit view</button></div></div>
+              <div id="scene" class="scene" role="img" aria-label="Interactive 3D model. Drag to orbit, scroll to zoom, or use the camera presets."><div id="scene-placeholder" class="scene-placeholder"><span class="loading-dot" aria-hidden="true"></span><span>Loading the model…</span></div></div>
+              <div class="viewer-footer"><span id="scene-hint">Drag to orbit · scroll to zoom · click a part</span><label class="camera-label"><span class="sr-only">Camera view</span><select id="camera-view" aria-label="Camera view"><option value="iso">Perspective</option><option value="front">Front</option><option value="top">Top</option><option value="bottom">Underside</option></select></label></div>
+            </div>
+            <div class="arrangement-bar"><div class="explode-control"><label for="explode">Exploded view</label><input id="explode" type="range" min="0" max="200" step="25" value="0" list="explode-stops"><datalist id="explode-stops"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option><option value="125"></option><option value="150"></option><option value="175"></option><option value="200"></option></datalist><output id="explode-value" for="explode">0%</output></div><div class="assembly-actions"><button id="show-all-parts" class="button" type="button">Show all parts</button><button id="isolate-part" class="button quiet" type="button" aria-pressed="false">Isolate selected part</button></div></div>
+            <div id="model-status" class="model-status" role="status" aria-live="polite"></div>
+          </section>
+          <aside class="inspector" aria-label="Parts and selection">
+            <section class="parts-section"><div class="section-heading"><h3>Parts</h3><span id="parts-count" class="small-count"></span></div><div class="parts-list" id="parts-list"></div></section>
+            <section class="part-details" id="part-details" aria-label="Selected part"></section>
+          </aside>
+        </div>
+        <section class="project-resources" aria-label="Project information">
+          <div class="resource-tabs" role="tablist" aria-label="Project information"><button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button><button id="tab-shopping" type="button" role="tab" aria-selected="false" aria-controls="panel-shopping">Shopping list <span id="shopping-count" class="shopping-count"></span></button><button id="tab-parameters" type="button" role="tab" aria-selected="false" aria-controls="panel-parameters">Parameters</button><button id="tab-images" type="button" role="tab" aria-selected="false" aria-controls="panel-images">Images</button></div>
+          <section id="panel-overview" class="resource-panel" role="tabpanel" aria-labelledby="tab-overview"></section>
+          <section id="panel-shopping" class="resource-panel" role="tabpanel" aria-labelledby="tab-shopping" hidden></section>
+          <section id="panel-parameters" class="resource-panel" role="tabpanel" aria-labelledby="tab-parameters" hidden></section>
+          <section id="panel-images" class="resource-panel" role="tabpanel" aria-labelledby="tab-images" hidden></section>
+        </section>
+      </section>
+      <section id="empty-library" class="empty-state" hidden>
+        <h2>Start your first project</h2>
+        <p>Upload an STL to preview a part, or import a ZIP with the models and project.json for an assembly.</p>
+        <button type="button" class="button primary" id="empty-add-project">Add project</button>
+      </section>
+    </main>
+  </div>
+  <dialog id="upload-dialog" class="project-dialog">
+    <form id="upload-form">
+      <div class="dialog-heading">
+        <h2>Add project</h2>
+        <button type="button" class="button quiet cancel">Cancel</button>
+      </div>
+      <label>Project file
+        <input type="file" id="project-file" accept=".stl,.zip" required>
+      </label>
+      <p>Choose one STL or a ZIP containing project.json and its referenced files. Up to 100 MiB.</p>
+      <label id="upload-name-field" hidden>Project name
+        <input id="upload-name" maxlength="160" disabled required>
+      </label>
+      <div class="dialog-footer">
+        <span id="upload-status" role="status"></span>
+        <button class="button primary" type="submit" disabled>Upload project</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="metadata-dialog" class="project-dialog">
+    <form id="metadata-form">
+      <div class="dialog-heading">
+        <h2>Edit metadata</h2>
+        <button type="button" class="button quiet cancel">Cancel</button>
+      </div>
+      <div id="metadata-fields">
+        <label>Project name<input id="edit-name" required></label>
+        <label>Status<input id="edit-status" placeholder="Prototype"></label>
+        <label>Version<input id="edit-version"></label>
+        <label class="wide">Description<textarea id="edit-description" rows="3"></textarea></label>
+        <label class="wide">Tags, separated by commas<input id="edit-tags"></label>
+        <label class="wide">Printing notes, one per line<textarea id="edit-notes" rows="3"></textarea></label>
+        <label class="wide">Assembly notes, one per line<textarea id="edit-assembly_notes" rows="3"></textarea></label>
+      </div>
+      <label id="json-field" hidden>Project manifest
+        <textarea id="edit-json" rows="16" spellcheck="false"></textarea>
+        <span>Keep the project ID and use only files from the original manifest.</span>
+      </label>
+      <button id="toggle-json" class="text-button" type="button">Edit parts, hardware and settings in JSON</button>
+      <div class="dialog-footer">
+        <span id="metadata-status" role="status"></span>
+        <button class="button primary" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+  <noscript><p class="notice">Enable JavaScript to use the local 3D viewer.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "spacer",
+  "name": "Spacer",
+  "units": "mm",
+  "status": "prototype",
+  "parts": [
+    {
+      "id": "ring",
+      "name": "Ring",
+      "quantity": 2,
+      "color": "#7395af",
+      "assembly": "ring.stl",
+      "print": "ring.stl"
+    }
+  ]
+}
