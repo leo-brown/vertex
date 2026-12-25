@@ -28,12 +28,21 @@ async function loadLibrary({refresh=false,projectId=null}={}) {
   const button=$('refresh-library');button.disabled=true;
   try {
     state.library=await request('/api/library');
+    const readOnly = state.library.read_only === true;
+    for (const id of ['add-project', 'empty-add-project', 'edit-project', 'tab-shopping']) {
+      $(id).hidden = readOnly;
+    }
+    if (readOnly && !$('panel-shopping').hidden) selectTab('overview');
     showErrors($('library-errors'),state.library.errors);
     renderLibrary();
     const projects=state.library.projects??[];
-    $('empty-library').hidden=projects.length>0;
+    $('empty-library').hidden=projects.length>0 || readOnly;
     $('global-status').textContent='';
-    if(!projects.length){$('project-content').hidden=true;return;}
+    if(!projects.length){
+      $('project-content').hidden=true;
+      if (readOnly) $('global-status').textContent='No projects in this library.';
+      return;
+    }
     const wanted=projectId ?? new URLSearchParams(location.search).get('project') ?? state.project?.id;
     const canonical=state.library.project_aliases?.[wanted]??wanted;
     const chosen=projects.find(project=>project.id===canonical)??projects[0];
@@ -224,7 +233,7 @@ function renderResources() {
   $('panel-parameters').innerHTML=`<p class="parameter-intro">These are the saved design dimensions. Edit the project’s parameter file and run its build script to regenerate the models, then refresh this view. Values are in ${html(p.units??'mm')} unless their label says otherwise.</p>${groups.length?`<div class="parameter-groups">${groups.map(([name,values])=>`<section class="parameter-group"><h3>${html(human(name))}</h3>${Object.entries(values).map(([key,value])=>`<div class="parameter-row"><span class="parameter-key">${html(human(key))}</span><span class="parameter-value">${html(formatParameter(value))}</span></div>`).join('')}</section>`).join('')}</div>`:'<p>No parameter file is linked to this project.</p>'}`;
   const images=(p.images??[]).filter(image=>image.url);
   $('panel-images').innerHTML=images.length?`<div class="image-gallery">${images.map(image=>`<figure class="gallery-image"><a href="${html(linkURL(image.url))}" target="_blank" rel="noopener"><img src="${html(linkURL(image.url))}" alt="${html(image.label??'Project image')}" loading="lazy"></a><figcaption>${html(image.label??'Project image')}</figcaption></figure>`).join('')}</div>`:'<p>No images are linked to this project.</p>';
-  renderPurchases();
+  if (!state.library.read_only) renderPurchases();
 }
 
 function renderPurchases() {
@@ -318,7 +327,7 @@ window.addEventListener('keydown', event => {
   if (!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) showAllParts();
 });
 for(const button of document.querySelectorAll('.resource-tabs [role=tab]'))button.addEventListener('click',()=>selectTab(button.id.replace('tab-','')));
-document.querySelector('.resource-tabs').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const buttons=[...document.querySelectorAll('.resource-tabs [role=tab]')];let index=buttons.findIndex(button=>button.getAttribute('aria-selected')==='true');index=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;event.preventDefault();selectTab(buttons[index].id.replace('tab-',''));buttons[index].focus();});
+document.querySelector('.resource-tabs').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;const buttons=[...document.querySelectorAll('.resource-tabs [role=tab]:not([hidden])')];let index=buttons.findIndex(button=>button.getAttribute('aria-selected')==='true');index=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;event.preventDefault();selectTab(buttons[index].id.replace('tab-',''));buttons[index].focus();});
 for (const dialog of document.querySelectorAll('.project-dialog')) {
   dialog.querySelector('.cancel').addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', event => {

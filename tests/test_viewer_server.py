@@ -311,6 +311,19 @@ class ViewerServerTests(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_read_only_site_rejects_all_writes_even_from_its_own_origin(self):
+        self.server.sites["demo.example"] = (self.catalog, "https://demo.example")
+        self.server.read_only_sites.add("https://demo.example")
+        headers = {"Host": "demo.example", "Origin": "https://demo.example", "Content-Type": "application/json"}
+        library = json.loads(self.request("/api/library", headers=headers)[2])
+        self.assertTrue(library["read_only"])
+        self.assertNotIn("root", json.loads(self.request("/api/health", headers=headers)[2]))
+        self.assertEqual(self.request("/api/projects/test-project", headers=headers)[0], 200)
+        for method, path in (("POST", "/api/projects"), ("PUT", "/api/projects/test-project/metadata"),
+                             ("PATCH", "/api/projects/test-project/purchases")):
+            self.assertEqual(self.request(path, method, headers, "{}")[0], 403)
+        self.assertNotIn("read_only", json.loads(self.request("/api/library")[2]))
+
     def test_sites_isolate_projects_and_write_origins(self):
         demo = self.root / "demo"
         demo.mkdir()

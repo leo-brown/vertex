@@ -176,3 +176,5 @@ html:has(.model-column.full-screen) { overflow: hidden; }
   .full-screen .assembly-actions { width: auto; }
   .full-screen .explode-control { flex-basis: auto; }
 }
+
+#add-project[hidden], #edit-project[hidden], #tab-shopping[hidden] { display: none; }

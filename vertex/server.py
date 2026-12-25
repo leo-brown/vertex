@@ -35,8 +35,9 @@ class ViewerServer(ThreadingHTTPServer):
 
     def __init__(self, address: tuple[str, int], catalog: Catalog, static_root: Path | None = None,
                  public_origin: str | None = None, sites: dict[str, Catalog] | None = None,
-                 socket_fd: int | None = None):
+                 socket_fd: int | None = None, read_only_sites: set[str] | None = None):
         self.catalog = catalog
+        self.read_only_sites = read_only_sites or set()
         self.static_root = (static_root or Path(__file__).resolve().parent / "static").resolve()
         self.public_origin = public_origin.rstrip("/") if public_origin else None
         self.sites = {urlsplit(origin).netloc.lower(): (library, origin) for origin, library in (sites or {}).items()}
@@ -133,11 +134,17 @@ class ViewerHandler(BaseHTTPRequestHandler):
         try:
             self.select_site()
             path = unquote(urlsplit(self.path).path)
+            read_only = self.origin in self.server.read_only_sites
             if path == "/api/health":
-                self.json_response({"app": APP_NAME, "version": APP_VERSION,
-                                    "root": str(self.catalog.root)}, head=head)
+                info = {"app": APP_NAME, "version": APP_VERSION}
+                if not read_only:
+                    info["root"] = str(self.catalog.root)
+                self.json_response(info, head=head)
             elif path == "/api/library":
-                self.json_response(self.catalog.library(), head=head)
+                library = self.catalog.library()
+                if read_only:
+                    library["read_only"] = True
+                self.json_response(library, head=head)
             elif path.startswith("/api/projects/"):
                 remainder = path[len("/api/projects/"):]
                 project_id, slash, relative = remainder.partition("/")
@@ -178,6 +185,8 @@ class ViewerHandler(BaseHTTPRequestHandler):
 
     def write_request(self, limit):
         self.select_site()
+        if self.origin in self.server.read_only_sites:
+            raise CatalogError("This library is read-only.", 403)
         if self.headers.get("Origin") != self.origin:
             raise CatalogError("Changes must come from this website", 403)
         try:
@@ -298,6 +307,8 @@ def main() -> int:
     parser.add_argument("--public-origin", help="Public HTTPS origin when running behind a reverse proxy")
     parser.add_argument("--site", action="append", nargs=3, default=[], metavar=("ORIGIN", "ROOT", "STATE_DIR"),
                         help="Additional library selected by its public hostname. May be repeated.")
+    parser.add_argument("--read-only-site", action="append", default=[], metavar="ORIGIN",
+                        help="Disable uploads, edits and purchases for a configured public origin.")
     parser.add_argument("--open", action="store_true", help="Open the viewer in your browser")
     args = parser.parse_args()
     if args.socket_fd is not None and (not args.public_origin or args.open or args.socket_fd < 3):
@@ -308,8 +319,11 @@ def main() -> int:
         if args.public_origin:
             args.public_origin = parse_origin(args.public_origin)
         sites = {parse_origin(origin): Catalog(root, Path(state)) for origin, root, state in args.site}
+        read_only_sites = {parse_origin(origin) for origin in args.read_only_site}
     except ValueError as exc:
         parser.error(str(exc))
+    if read_only_sites - (set(sites) | {args.public_origin}):
+        parser.error("--read-only-site must match a configured public origin")
     hosts = [urlsplit(origin).netloc.lower() for origin in sites]
     if args.public_origin:
         hosts.append(urlsplit(args.public_origin).netloc.lower())
@@ -332,7 +346,7 @@ def main() -> int:
     url = f"http://127.0.0.1:{args.port}/"
     try:
         server = ViewerServer(("127.0.0.1", args.port), catalog, public_origin=args.public_origin,
-                              sites=sites, socket_fd=args.socket_fd)
+                              sites=sites, socket_fd=args.socket_fd, read_only_sites=read_only_sites)
     except (OSError, ValueError) as exc:
         if args.socket_fd is not None:
             print(f"Cannot use inherited Unix socket: {exc}", file=sys.stderr)

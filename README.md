@@ -56,6 +56,8 @@ Append `--site https://demo.example.org /srv/demo-models /var/lib/vertex-demo` t
 
 For each additional Apache vhost, set `ProxyPreserveHost On` and proxy to the same loopback port. Vertex matches the configured hostname and checks writes against that site's origin. Keep access controls on each vhost. The default library also accepts the loopback Host header for local access and health checks.
 
+For a public viewer, append `--read-only-site https://demo.example.org` using that site's exact configured origin. Vertex hides editing controls and rejects uploads, metadata writes and purchase updates for that site. Limit the public vhost to GET and HEAD requests and use a dedicated library containing only the files you want to publish.
+
 ### Unix socket with systemd
 
 To serve Vertex without a TCP listener, use a systemd socket unit with the same name as the service. Replace `--port 8765` with `--socket-fd 3` in the service and keep `--public-origin`. Configure the socket unit to pass a single listening socket to Vertex.

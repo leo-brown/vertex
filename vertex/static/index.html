@@ -13,7 +13,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Vertex home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Vertex<span class="brand-caption">3D project library</span></span></a>
-    <div class="topbar-actions"><button id="add-project" class="button primary" type="button">Add project</button><button id="refresh-library" class="button quiet" type="button">Refresh</button><button id="toggle-library" class="button library-toggle" type="button" aria-expanded="false" aria-controls="library-sidebar">Projects</button></div>
+    <div class="topbar-actions"><button id="add-project" hidden class="button primary" type="button">Add project</button><button id="refresh-library" class="button quiet" type="button">Refresh</button><button id="toggle-library" class="button library-toggle" type="button" aria-expanded="false" aria-controls="library-sidebar">Projects</button></div>
   </header>
   <div class="app-shell">
     <aside class="library-sidebar" id="library-sidebar" aria-label="Project library">
@@ -36,7 +36,7 @@
           </div>
           <div class="project-actions">
           <span id="project-status" class="status-badge"></span>
-          <button id="edit-project" class="button" type="button">Edit metadata</button>
+          <button id="edit-project" hidden class="button" type="button">Edit metadata</button>
         </div></header>
         <div id="project-errors" class="notice warning" hidden></div>
         <div class="workspace">
@@ -70,7 +70,7 @@
           </aside>
         </div>
         <section class="project-resources" aria-label="Project information">
-          <div class="resource-tabs" role="tablist" aria-label="Project information"><button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button><button id="tab-shopping" type="button" role="tab" aria-selected="false" aria-controls="panel-shopping">Shopping list <span id="shopping-count" class="shopping-count"></span></button><button id="tab-parameters" type="button" role="tab" aria-selected="false" aria-controls="panel-parameters">Parameters</button><button id="tab-images" type="button" role="tab" aria-selected="false" aria-controls="panel-images">Images</button></div>
+          <div class="resource-tabs" role="tablist" aria-label="Project information"><button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button><button id="tab-shopping" hidden type="button" role="tab" aria-selected="false" aria-controls="panel-shopping">Shopping list <span id="shopping-count" class="shopping-count"></span></button><button id="tab-parameters" type="button" role="tab" aria-selected="false" aria-controls="panel-parameters">Parameters</button><button id="tab-images" type="button" role="tab" aria-selected="false" aria-controls="panel-images">Images</button></div>
           <section id="panel-overview" class="resource-panel" role="tabpanel" aria-labelledby="tab-overview"></section>
           <section id="panel-shopping" class="resource-panel" role="tabpanel" aria-labelledby="tab-shopping" hidden></section>
           <section id="panel-parameters" class="resource-panel" role="tabpanel" aria-labelledby="tab-parameters" hidden></section>
