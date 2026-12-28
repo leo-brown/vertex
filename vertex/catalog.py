@@ -505,8 +505,11 @@ class Catalog:
         summaries = []
         for project_id in records:
             detail = self.detail(project_id, records[project_id])
-            summaries.append({key: detail.get(key) for key in (
+            summary = {key: detail.get(key) for key in (
                 "id", "name", "description", "status", "tags", "units", "thumbnail_url",
-                "part_count", "printable_part_count", "reference_part_count", "errors")})
+                "part_count", "printable_part_count", "reference_part_count", "errors")}
+            if not summary["thumbnail_url"]:
+                summary["thumbnail_url"] = next((image["url"] for image in detail["images"] if image.get("url")), None)
+            summaries.append(summary)
         return {"name": library.get("name", "3D Projects"), "schema_version": 1,
                 "projects": summaries, "project_aliases": library["project_aliases"], "errors": errors}

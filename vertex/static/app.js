@@ -16,43 +16,108 @@ function showErrors(element, errors) {const list=(errors??[]).map(error=>typeof 
 function route(projectId,partId,push=false) {const url=new URL(location.href);url.searchParams.set('project',projectId);if(partId)url.searchParams.set('part',partId);else url.searchParams.delete('part');history[push?'pushState':'replaceState']({},'',url);}
 
 function renderLibrary() {
-  const query=$('project-search').value.trim().toLowerCase();
-  const projects=state.library?.projects??[];
-  $('project-count').textContent=projects.length;
-  const visible=projects.filter(project=>[project.name,project.description,...(project.tags??[])].join(' ').toLowerCase().includes(query));
-  $('project-list').innerHTML=visible.length?visible.map(project=>`<button class="project-card" type="button" data-project="${html(project.id)}" aria-current="${state.project?.id===project.id}">${project.thumbnail_url?`<img src="${html(linkURL(project.thumbnail_url))}" alt="" loading="lazy">`:'<span class="project-image-placeholder" aria-hidden="true">◇</span>'}<span class="project-card-name">${html(project.name)}</span><span class="project-card-meta"><span>${number(project.part_count??0,0)} parts</span><span>${html(human(project.status??'Project'))}</span></span></button>`).join(''):`<p class="no-results">${projects.length?'No projects match that search.':'No projects yet.'}</p>`;
-  for (const button of $('project-list').querySelectorAll('[data-project]')) button.addEventListener('click',()=>loadProject(button.dataset.project,{push:true}));
+  const query = $('project-search').value.trim().toLowerCase();
+  const projects = state.library?.projects ?? [];
+  const visible = projects.filter(project =>
+    [project.name, project.description, ...(project.tags ?? [])].join(' ').toLowerCase().includes(query)
+  );
+  $('project-count').textContent = visible.length;
+  const list = $('project-list');
+  list.replaceChildren();
+  if (!visible.length) {
+    if (projects.length) list.innerHTML = '<p class="no-results">No projects match that search.</p>';
+    return;
+  }
+  for (const project of visible) {
+    const card = document.createElement('a');
+    card.className = 'project-card';
+    card.href = '?project=' + encodeURIComponent(project.id);
+    const count = project.part_count ?? 0;
+    card.innerHTML = `<span class="project-preview">No preview available</span>
+      <span class="project-card-name">${html(project.name)}</span>
+      <span class="project-card-meta">${number(count, 0)} ${count === 1 ? 'part' : 'parts'}</span>`;
+    const preview = card.querySelector('.project-preview');
+    const image = project.thumbnail_url;
+    if (image) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.onerror = () => { preview.textContent = 'No preview available'; };
+      img.src = linkURL(image);
+      preview.replaceChildren(img);
+    }
+    card.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      loadProject(project.id, {push: true});
+    });
+    list.append(card);
+  }
 }
 
-async function loadLibrary({refresh=false,projectId=null}={}) {
-  const button=$('refresh-library');button.disabled=true;
+function showGallery() {
+  ++state.token;
+  state.viewer?.dispose();
+  state.viewer = null;
+  state.project = null;
+  state.selected = null;
+  state.geometryToken = null;
+  document.title = 'Vertex · 3D projects';
+  $('project-content').hidden = true;
+  $('back-to-gallery').hidden = true;
+  $('global-status').textContent = '';
+  const empty = !state.library.projects.length;
+  $('gallery').hidden = empty;
+  $('empty-library').hidden = !empty || state.library.read_only === true;
+  if (empty && state.library.read_only) $('global-status').textContent = 'No projects in this library.';
+}
+
+function openRoute() {
+  if (!state.library) return;
+  const query = new URLSearchParams(location.search);
+  const id = query.get('project');
+  if (!id || !state.library.projects.length) return showGallery();
+  const canonical = state.library.project_aliases?.[id] ?? id;
+  if (!state.library.projects.some(project => project.id === canonical)) {
+    showGallery();
+    $('global-status').textContent = 'Project not found.';
+    return;
+  }
+  return loadProject(canonical, {part: query.get('part')});
+}
+
+async function loadLibrary({projectId = null} = {}) {
+  const button = $('refresh-library');
+  button.disabled = true;
   try {
-    state.library=await request('/api/library');
+    state.library = await request('/api/library');
     const readOnly = state.library.read_only === true;
     for (const id of ['add-project', 'empty-add-project', 'edit-project', 'tab-shopping']) {
       $(id).hidden = readOnly;
     }
     if (readOnly && !$('panel-shopping').hidden) selectTab('overview');
-    showErrors($('library-errors'),state.library.errors);
+    showErrors($('library-errors'), state.library.errors);
     renderLibrary();
-    const projects=state.library.projects??[];
-    $('empty-library').hidden=projects.length>0 || readOnly;
-    $('global-status').textContent='';
-    if(!projects.length){
-      $('project-content').hidden=true;
-      if (readOnly) $('global-status').textContent='No projects in this library.';
-      return;
-    }
-    const wanted=projectId ?? new URLSearchParams(location.search).get('project') ?? state.project?.id;
-    const canonical=state.library.project_aliases?.[wanted]??wanted;
-    const chosen=projects.find(project=>project.id===canonical)??projects[0];
-    if(refresh||state.project?.id!==chosen.id) await loadProject(chosen.id,{push:!!projectId,part:projectId?null:new URLSearchParams(location.search).get('part')});
-  } catch(error){$('global-status').textContent=`The library could not be opened. ${error.message}`;} finally{button.disabled=false;}
+    if (projectId) await loadProject(projectId, {push: true});
+    else await openRoute();
+  } catch (error) {
+    $('global-status').textContent = `The library could not be opened. ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
 }
 
-async function initViewer() {
-  if(state.viewer)return state.viewer;
-  try {const {PartViewer}=await import('./scene.js');state.viewer=new PartViewer($('scene'));state.viewer.onSelect=id=>{if(id)selectPart(id);else showAllParts();};state.viewer.onError=error=>{state.sceneFailed=true;setMessage(error.message);};return state.viewer;} catch(error){state.sceneFailed=true;throw error;}
+async function initViewer(token) {
+  if (state.viewer) return state.viewer;
+  const {PartViewer} = await import('./scene.js');
+  if (token !== state.token) return;
+  state.viewer = new PartViewer($('scene'));
+  state.viewer.onSelect = id => id ? selectPart(id) : showAllParts();
+  state.viewer.onError = error => {
+    state.sceneFailed = true;
+    setMessage(error.message);
+  };
+  return state.viewer;
 }
 
 function setAppearance(appearance) {
@@ -67,6 +132,11 @@ function setAppearance(appearance) {
 async function loadProject(id,{push=false,part=null}={}) {
   const token=++state.token;
   state.geometryToken=null;
+  if (push) route(id, null, true);
+  $('gallery').hidden = true;
+  $('empty-library').hidden = true;
+  $('back-to-gallery').hidden = false;
+  $('project-content').hidden = true;
   $('global-status').textContent='Opening project…';
   try {
     const project=await request(`/api/projects/${encodeURIComponent(id)}`);
@@ -87,18 +157,22 @@ async function loadProject(id,{push=false,part=null}={}) {
     $('project-eyebrow').textContent=`${state.library?.name??'Your library'} / Project`;
     $('project-status').textContent=human(project.status??'Project');
     $('project-status').classList.toggle('verified',project.status==='verified'||project.status==='complete');
-    $('project-content').hidden=false;$('empty-library').hidden=true;
+    $('project-content').hidden=false;
     $('global-status').textContent='';
     document.title=`${project.name} · Vertex`;
-    renderLibrary();renderParts();renderDetails();renderResources();updateModeControls();
+    renderParts();renderDetails();renderResources();updateModeControls();
     showErrors($('project-errors'),project.errors);
-    route(project.id,state.selected,push);
-    $('library-sidebar').classList.remove('open');$('toggle-library').setAttribute('aria-expanded','false');
+    route(project.id,state.selected);
+    if (push) {
+      window.scrollTo(0, 0);
+      $('project-title').focus({preventScroll: true});
+    }
     $('scene').querySelector('.scene-error')?.remove();$('scene').querySelector('.scene-fallback')?.remove();
     if($('scene-placeholder'))$('scene-placeholder').hidden=false;
     setMessage('Loading project geometry…');
     try {
-      const viewer=await initViewer();
+      const viewer=await initViewer(token);
+      if(token!==state.token)return;
       await viewer.setProject(project,state.mode);
       if(token!==state.token)return;
       viewer.setSelected(state.selected);viewer.setGrid(true);viewer.setSolo(null);viewer.setExplode(0);
@@ -116,7 +190,11 @@ async function loadProject(id,{push=false,part=null}={}) {
       if(image){const img=document.createElement('img');img.src=linkURL(image);img.alt='Project preview';img.className='scene-fallback';$('scene').append(img);}
       setMessage(`3D preview unavailable: ${error.message}. Project files and images are still available.`);
     }
-  } catch(error){if(token===state.token)$('global-status').textContent=`This project could not be opened. ${error.message}`;}
+  } catch(error) {
+    if (token !== state.token) return;
+    showGallery();
+    $('global-status').textContent = `This project could not be opened. ${error.message}`;
+  }
 }
 
 function renderAttribution(credit) {
@@ -273,8 +351,7 @@ function selectTab(id) {
 }
 
 $('project-search').addEventListener('input',renderLibrary);
-$('refresh-library').addEventListener('click',()=>loadLibrary({refresh:true}));
-$('toggle-library').addEventListener('click',()=>{const open=$('library-sidebar').classList.toggle('open');$('toggle-library').setAttribute('aria-expanded',open);if(open)$('project-search').focus();});
+$('refresh-library').addEventListener('click',()=>loadLibrary());
 $('mode-assembly').addEventListener('click',()=>setMode('assembly'));
 $('mode-print').addEventListener('click',()=>setMode('print'));
 $('show-all-parts').addEventListener('click',showAllParts);
@@ -345,7 +422,7 @@ async function submitProjectForm(form, action) {
     const result = await action();
     form.closest('dialog').close();
     $('project-search').value = '';
-    await loadLibrary({refresh:true, projectId:form.id === 'upload-form' ? result.id : null});
+    await loadLibrary({projectId:form.id === 'upload-form' ? result.id : null});
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -475,6 +552,6 @@ $('metadata-form').addEventListener('submit', event => {
     return {id:result.manifest.id};
   });
 });
-window.addEventListener('popstate',()=>{const q=new URLSearchParams(location.search);const id=q.get('project');if(id)loadProject(id,{part:q.get('part')});});
+window.addEventListener('popstate', openRoute);
 selectTab('overview');
 loadLibrary();

@@ -13,24 +13,24 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Vertex home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Vertex<span class="brand-caption">3D project library</span></span></a>
-    <div class="topbar-actions"><button id="add-project" hidden class="button primary" type="button">Add project</button><button id="refresh-library" class="button quiet" type="button">Refresh</button><button id="toggle-library" class="button library-toggle" type="button" aria-expanded="false" aria-controls="library-sidebar">Projects</button></div>
+    <div class="topbar-actions"><button id="add-project" hidden class="button primary" type="button">Add project</button><button id="refresh-library" class="button quiet" type="button">Refresh</button><a id="back-to-gallery" class="button" href="/" hidden>All projects</a></div>
   </header>
   <div class="app-shell">
-    <aside class="library-sidebar" id="library-sidebar" aria-label="Project library">
-      <div class="sidebar-heading"><h1>Projects</h1><span id="project-count" class="small-count">0</span></div>
-      <label class="search-label" for="project-search">Find a project</label>
-      <input id="project-search" class="search-input" type="search" placeholder="Search your library…" autocomplete="off">
-      <div class="project-list" id="project-list" aria-label="Projects"></div>
-
-    </aside>
     <main id="main-content">
       <div id="global-status" class="global-status" role="status" aria-live="polite">Opening Vertex…</div>
       <div id="library-errors" class="notice warning" hidden></div>
+      <section id="gallery" hidden aria-labelledby="gallery-heading">
+        <header class="gallery-header">
+          <h1 id="gallery-heading">Projects <span id="project-count"></span></h1>
+          <input id="project-search" class="search-input" type="search" aria-label="Search projects" placeholder="Search projects…" autocomplete="off">
+        </header>
+        <div id="project-list" class="project-list"></div>
+      </section>
       <section id="project-content" hidden aria-label="Current project">
         <header class="project-heading">
           <div>
             <div class="eyebrow" id="project-eyebrow">Project</div>
-            <h2 id="project-title"></h2>
+            <h2 id="project-title" tabindex="-1"></h2>
             <p id="project-description" class="project-description"></p>
             <div id="project-attribution" hidden></div>
           </div>
