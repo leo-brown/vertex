@@ -32,6 +32,8 @@ Uploads support binary and ASCII STL. Each upload is limited to 100 MiB. ZIPs ma
 
 Copy [the sample manifest](examples/project.json) into a working folder and place your own `ring.stl` beside it. Change the name, ID and part details as needed. Compress the two files together. For an assembly, give each part a unique ID and use STL files in a common coordinate system.
 
+To offer a slicer project alongside a printable part, add an entry such as `{"label":"Plate with magnet pause","path":"print/plate.3mf","part_id":"plate"}` to `files`. Match `part_id` to the part’s ID. The first matching 3MF becomes the primary download. Keep the STL in `print` for the interactive preview.
+
 The [project schema](schemas/project.schema.json) documents optional metadata and file references. Paths are relative to the manifest and use forward slashes. All dimensions use millimetres. A part may have separate `assembly` and `print` meshes, a downloadable STEP file in `cad`, and an `explode` offset. Set `printable` to false for reference geometry. Vertex displays supplied models and metadata. Generate CAD and slice prints with your usual tools.
 
 ## Host a private library

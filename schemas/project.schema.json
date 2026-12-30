@@ -70,7 +70,7 @@
   "$defs": {
     "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$"},
     "path": {"type": "string", "minLength": 1, "description": "Path relative to the project folder, using forward slashes. Files must be inside the library; hidden paths, traversal and symlinks are not served."},
-    "file": {"type": "object", "required": ["label", "path"], "properties": {"label": {"type": "string"}, "path": {"$ref": "#/$defs/path"}}},
+    "file": {"type": "object", "required": ["label", "path"], "properties": {"label": {"type": "string"}, "path": {"$ref": "#/$defs/path"}, "part_id": {"type": "string", "description": "Attach a 3MF project download to this printable part."}}},
     "vector3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
   }
 }
