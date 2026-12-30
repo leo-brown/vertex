@@ -66,12 +66,15 @@ class ViewerServerTests(unittest.TestCase):
         mesh = bytes(80) + struct.pack("<I12fH", 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0)
         headers = self.write_headers("model/stl")
         headers["X-Project-Name"] = "Test%20mesh"
+        headers["X-Project-Category"] = "Sensors%2FBoards"
         status, _, response = self.request("/api/projects", "POST", headers, mesh)
         self.assertEqual(status, 201)
         project_id = json.loads(response)["id"]
         url = f"/api/projects/{project_id}"
         self.assertEqual(self.request(url + "/assets/model.stl")[2], mesh)
         metadata = json.loads(self.request(url + "/metadata")[2])
+        self.assertEqual(metadata["manifest"]["category"], "Sensors/Boards")
+        metadata["manifest"]["category"] = "Tools"
         metadata["manifest"]["name"] = "New name"
         metadata["manifest"]["parts"][0]["quantity"] = 2
         headers = self.write_headers("application/json")
@@ -79,8 +82,26 @@ class ViewerServerTests(unittest.TestCase):
         self.assertEqual(self.request(url + "/metadata", "PUT", headers, json.dumps(metadata))[0], 409)
         restored = Catalog(self.root).detail(project_id)
         self.assertEqual(restored["name"], "New name")
+        self.assertEqual(restored["category"], "Tools")
+        summary = next(item for item in self.catalog.library()["projects"] if item["id"] == project_id)
+        self.assertEqual(summary["category"], "Tools")
         self.assertEqual(restored["parts"][0]["quantity"], 2)
         self.assertEqual(json.loads(self.request(url + "/assets/project.json")[2]), metadata["manifest"])
+
+    def test_category_validation_and_removal(self):
+        url = "/api/projects/test-project/metadata"
+        headers = self.write_headers("application/json")
+        data = json.loads(self.request(url)[2])
+        for invalid in ([], "a" * 81, "a\nb"):
+            data["manifest"]["category"] = invalid
+            self.assertEqual(self.request(url, "PUT", headers, json.dumps(data))[0], 400)
+        data["manifest"]["category"] = "Design"
+        status, _, body = self.request(url, "PUT", headers, json.dumps(data))
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        del data["manifest"]["category"]
+        self.assertEqual(self.request(url, "PUT", headers, json.dumps(data))[0], 200)
+        self.assertIsNone(self.catalog.library()["projects"][0]["category"])
 
     def test_model_credits_round_trip_and_reject_unsafe_links(self):
         url = "/api/projects/test-project/metadata"

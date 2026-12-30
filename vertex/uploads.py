@@ -85,7 +85,7 @@ def unpack_project(archive, folder):
         return manifest["id"]
 
 
-def import_project(catalog, stream, size, kind, name):
+def import_project(catalog, stream, size, kind, name, category=""):
     if kind not in ("application/zip", "model/stl"):
         raise CatalogError("Choose a ZIP project or an STL file.", 415)
     if catalog.uploads.is_symlink():
@@ -122,6 +122,12 @@ def import_project(catalog, stream, size, kind, name):
                 "schema_version": 1, "id": project_id, "name": name, "units": "mm",
                 "parts": [{"id": "model", "name": name, "assembly": "model.stl", "print": "model.stl"}]
             }
+            (folder / "project.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+        if category:
+            manifest = read_json(folder / "project.json")
+            manifest["category"] = category
+            validate_manifest(manifest, strict=True)
             (folder / "project.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
         with catalog.write_lock:

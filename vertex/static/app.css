@@ -197,6 +197,30 @@ html:has(.model-column.full-screen) { overflow: hidden; }
   color: var(--muted);
   margin-left: 6px;
 }
+.gallery-controls {
+  display: flex;
+  gap: 12px;
+  width: min(100%, 580px);
+  justify-content: flex-end;
+}
+#project-category {
+  min-width: 0;
+  max-width: 40%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.category-heading {
+  grid-column: 1 / -1;
+  margin: 12px 0 -8px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -.4px;
+  overflow-wrap: anywhere;
+}
+.category-heading:first-child { margin-top: 0; }
 .search-input {
   width: min(100%, 360px);
   min-width: 0;
@@ -259,6 +283,8 @@ html:has(.model-column.full-screen) { overflow: hidden; }
 @media (max-width: 600px) {
   .gallery-header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 18px; }
   .gallery-header h1 { font-size: 25px; }
+  .gallery-controls { flex-direction: column; }
+  #project-category { max-width: 100%; font-size: 16px; }
   .search-input { width: 100%; font-size: 16px; }
   .project-list { gap: 16px; }
 }

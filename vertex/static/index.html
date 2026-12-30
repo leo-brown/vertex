@@ -22,7 +22,10 @@
       <section id="gallery" hidden aria-labelledby="gallery-heading">
         <header class="gallery-header">
           <h1 id="gallery-heading">Projects <span id="project-count"></span></h1>
-          <input id="project-search" class="search-input" type="search" aria-label="Search projects" placeholder="Search projects…" autocomplete="off">
+          <div class="gallery-controls">
+            <select id="project-category" aria-label="Filter by category" hidden></select>
+            <input id="project-search" class="search-input" type="search" aria-label="Search projects" placeholder="Search projects…" autocomplete="off">
+          </div>
         </header>
         <div id="project-list" class="project-list"></div>
       </section>
@@ -97,12 +100,16 @@
       <label id="upload-name-field" hidden>Project name
         <input id="upload-name" maxlength="160" disabled required>
       </label>
+      <label>Category
+        <input id="upload-category" list="categories" maxlength="80" placeholder="Choose or enter a category">
+      </label>
       <div class="dialog-footer">
         <span id="upload-status" role="status"></span>
         <button class="button primary" type="submit" disabled>Upload project</button>
       </div>
     </form>
   </dialog>
+  <datalist id="categories"></datalist>
   <dialog id="metadata-dialog" class="project-dialog">
     <form id="metadata-form">
       <div class="dialog-heading">
@@ -110,7 +117,8 @@
         <button type="button" class="button quiet cancel">Cancel</button>
       </div>
       <div id="metadata-fields">
-        <label>Project name<input id="edit-name" required></label>
+        <label class="wide">Project name<input id="edit-name" required></label>
+        <label>Category<input id="edit-category" list="categories" maxlength="80" placeholder="Uncategorised"></label>
         <label>Status<input id="edit-status" placeholder="Prototype"></label>
         <label>Version<input id="edit-version"></label>
         <label class="wide">Description<textarea id="edit-description" rows="3"></textarea></label>

@@ -222,7 +222,8 @@ class ViewerHandler(BaseHTTPRequestHandler):
             size = self.write_request(MAX_UPLOAD_BYTES)
             kind = self.headers.get_content_type()
             name = unquote(self.headers.get("X-Project-Name", ""))
-            project_id = import_project(self.catalog, self.rfile, size, kind, name)
+            category = unquote(self.headers.get("X-Project-Category", "")).strip()
+            project_id = import_project(self.catalog, self.rfile, size, kind, name, category)
             self.json_response({"id": project_id}, 201)
         except CatalogError as exc:
             self.json_response({"error": str(exc)}, exc.status)

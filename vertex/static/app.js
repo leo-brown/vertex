@@ -15,44 +15,86 @@ function showErrors(element, errors) {const list=(errors??[]).map(error=>typeof 
 
 function route(projectId,partId,push=false) {const url=new URL(location.href);url.searchParams.set('project',projectId);if(partId)url.searchParams.set('part',partId);else url.searchParams.delete('part');history[push?'pushState':'replaceState']({},'',url);}
 
+const categoryOf = project => project.category?.trim() || '';
+
+function updateCategories() {
+  const categories = [...new Set(state.library.projects.map(categoryOf))];
+  const names = categories.filter(Boolean).sort((a, b) => a.localeCompare(b));
+  $('categories').replaceChildren(...names.map(name => new Option(name, name)));
+  const filter = $('project-category');
+  const selected = filter.selectedIndex > 0 ? filter.value : null;
+  filter.hidden = !names.length;
+  filter.replaceChildren(new Option('All categories', ''));
+  for (const name of names) filter.add(new Option(name, name));
+  if (categories.includes('')) filter.add(new Option('Uncategorised', ''));
+  if (selected !== null) {
+    const index = Array.from(filter.options).findIndex((option, i) => i > 0 && option.value === selected);
+    filter.selectedIndex = Math.max(index, 0);
+  }
+}
+
 function renderLibrary() {
   const query = $('project-search').value.trim().toLowerCase();
+  const filter = $('project-category');
   const projects = state.library?.projects ?? [];
-  const visible = projects.filter(project =>
-    [project.name, project.description, ...(project.tags ?? [])].join(' ').toLowerCase().includes(query)
-  );
+  const visible = projects.filter(project => {
+    const category = categoryOf(project);
+    if (filter.selectedIndex > 0 && filter.value !== category) return false;
+    return [project.name, project.description, category, ...(project.tags ?? [])]
+      .join(' ').toLowerCase().includes(query);
+  });
   $('project-count').textContent = visible.length;
   const list = $('project-list');
   list.replaceChildren();
   if (!visible.length) {
-    if (projects.length) list.innerHTML = '<p class="no-results">No projects match that search.</p>';
+    if (projects.length) list.innerHTML = '<p class="no-results">No matching projects.</p>';
     return;
   }
+
+  const groups = new Map();
   for (const project of visible) {
-    const card = document.createElement('a');
-    card.className = 'project-card';
-    card.href = '?project=' + encodeURIComponent(project.id);
-    const count = project.part_count ?? 0;
-    card.innerHTML = `<span class="project-preview">No preview available</span>
-      <span class="project-card-name">${html(project.name)}</span>
-      <span class="project-card-meta">${number(count, 0)} ${count === 1 ? 'part' : 'parts'}</span>`;
-    const preview = card.querySelector('.project-preview');
-    const image = project.thumbnail_url;
-    if (image) {
-      const img = document.createElement('img');
-      img.alt = '';
-      img.loading = 'lazy';
-      img.onerror = () => { preview.textContent = 'No preview available'; };
-      img.src = linkURL(image);
-      preview.replaceChildren(img);
-    }
-    card.addEventListener('click', event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      loadProject(project.id, {push: true});
-    });
-    list.append(card);
+    const category = categoryOf(project);
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(project);
   }
+  const names = [...groups.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  if (groups.has('')) names.push('');
+  for (const category of names) {
+    const items = groups.get(category);
+    if (!$('project-category').hidden) {
+      const heading = document.createElement('h2');
+      heading.className = 'category-heading';
+      heading.textContent = category || 'Uncategorised';
+      list.append(heading);
+    }
+    for (const project of items) list.append(projectCard(project));
+  }
+}
+
+function projectCard(project) {
+  const card = document.createElement('a');
+  card.className = 'project-card';
+  card.href = '?project=' + encodeURIComponent(project.id);
+  const count = project.part_count ?? 0;
+  card.innerHTML = `<span class="project-preview">No preview available</span>
+    <span class="project-card-name">${html(project.name)}</span>
+    <span class="project-card-meta">${number(count, 0)} ${count === 1 ? 'part' : 'parts'}</span>`;
+  const preview = card.querySelector('.project-preview');
+  const image = project.thumbnail_url;
+  if (image) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.onerror = () => { preview.textContent = 'No preview available'; };
+    img.src = linkURL(image);
+    preview.replaceChildren(img);
+  }
+  card.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    loadProject(project.id, {push: true});
+  });
+  return card;
 }
 
 function showGallery() {
@@ -97,6 +139,7 @@ async function loadLibrary({projectId = null} = {}) {
     }
     if (readOnly && !$('panel-shopping').hidden) selectTab('overview');
     showErrors($('library-errors'), state.library.errors);
+    updateCategories();
     renderLibrary();
     if (projectId) await loadProject(projectId, {push: true});
     else await openRoute();
@@ -154,7 +197,7 @@ async function loadProject(id,{push=false,part=null}={}) {
     $('project-title').textContent=project.name;
     $('project-description').textContent=project.description??'';
     renderAttribution(project.attribution);
-    $('project-eyebrow').textContent=`${state.library?.name??'Your library'} / Project`;
+    $('project-eyebrow').textContent=`${state.library?.name??'Your library'} / ${categoryOf(project) || 'Project'}`;
     $('project-status').textContent=human(project.status??'Project');
     $('project-status').classList.toggle('verified',project.status==='verified'||project.status==='complete');
     $('project-content').hidden=false;
@@ -351,6 +394,7 @@ function selectTab(id) {
 }
 
 $('project-search').addEventListener('input',renderLibrary);
+$('project-category').addEventListener('change',renderLibrary);
 $('refresh-library').addEventListener('click',()=>loadLibrary());
 $('mode-assembly').addEventListener('click',()=>setMode('assembly'));
 $('mode-print').addEventListener('click',()=>setMode('print'));
@@ -422,6 +466,7 @@ async function submitProjectForm(form, action) {
     const result = await action();
     form.closest('dialog').close();
     $('project-search').value = '';
+    $('project-category').selectedIndex = 0;
     await loadLibrary({projectId:form.id === 'upload-form' ? result.id : null});
   } catch (error) {
     status.textContent = error.message;
@@ -456,6 +501,8 @@ $('upload-form').addEventListener('submit', event => {
   event.preventDefault();
   const file = $('project-file').files[0];
   const headers = {'Content-Type': 'application/zip'};
+  const category = $('upload-category').value.trim();
+  if (category) headers['X-Project-Category'] = encodeURIComponent(category);
   if (/\.stl$/i.test(file.name)) {
     headers['Content-Type'] = 'model/stl';
     headers['X-Project-Name'] = encodeURIComponent($('upload-name').value.trim());
@@ -471,6 +518,7 @@ const creditFields = ['creator','source','license','license_url','changes'];
 
 function showMetadataFields() {
   const manifest = metadata.manifest;
+  $('edit-category').value = categoryOf(manifest);
   for (const key of textFields) $('edit-'+key).value = manifest[key] ?? '';
   for (const key of listFields) $('edit-'+key).value = (manifest[key] ?? []).join(key === 'tags' ? ', ' : '\n');
   for (const key of creditFields) $('credit-'+key).value = manifest.attribution?.[key] ?? '';
@@ -483,6 +531,9 @@ function showMetadataFields() {
 function readMetadataFields() {
   const manifest = {...metadata.manifest};
   if (!$('json-field').hidden) return JSON.parse($('edit-json').value);
+  const category = $('edit-category').value.trim();
+  if (category) manifest.category = category;
+  else delete manifest.category;
   for (const key of textFields) {
     const value = $('edit-'+key).value.trim();
     if (value || key in manifest) manifest[key] = value;

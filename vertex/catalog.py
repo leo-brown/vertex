@@ -52,6 +52,9 @@ def validate_manifest(manifest, *, strict=False):
     for key in ("parts", "images", "documents", "files", "tags", "hardware"):
         if not isinstance(manifest.get(key, []), list):
             raise CatalogError(f"Project {key} must be an array")
+    category = manifest.get("category", "")
+    if not isinstance(category, str) or len(category) > 80 or not category.isprintable():
+        raise CatalogError("Project category must be a single line of up to 80 characters.")
     if not strict:
         return project_id
 
@@ -506,7 +509,7 @@ class Catalog:
         for project_id in records:
             detail = self.detail(project_id, records[project_id])
             summary = {key: detail.get(key) for key in (
-                "id", "name", "description", "status", "tags", "units", "thumbnail_url",
+                "id", "name", "description", "status", "category", "tags", "units", "thumbnail_url",
                 "part_count", "printable_part_count", "reference_part_count", "errors")}
             if not summary["thumbnail_url"]:
                 summary["thumbnail_url"] = next((image["url"] for image in detail["images"] if image.get("url")), None)
